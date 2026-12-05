@@ -243,22 +243,20 @@ export function useTasks(auth = null) {
         } catch (error) {
           if (!(error instanceof TaskVersionConflictError)) throw error
 
-          const localTask = current.snapshot.find((task) => task.id === error.taskId)
-          const conflictCopy = error.action === 'edit' && localTask
-            ? normalizeTask({
-                ...localTask,
-                id: crypto.randomUUID(),
-                title: localTask.title.endsWith(' (conflict copy)')
-                  ? localTask.title
-                  : `${localTask.title} (conflict copy)`,
-                _syncRevision: 1,
-              })
-            : null
           const resolved = resolveAccountTaskConflict(localStorage, userId, {
             operationId: operation.id,
             taskId: error.taskId,
             remoteTask: error.remoteTask,
-            conflictCopy,
+            createConflictCopy: error.action === 'edit'
+              ? (localTask) => normalizeTask({
+                  ...localTask,
+                  id: crypto.randomUUID(),
+                  title: localTask.title.endsWith(' (conflict copy)')
+                    ? localTask.title
+                    : `${localTask.title} (conflict copy)`,
+                  _syncRevision: 1,
+                })
+              : undefined,
           })
           tasksRef.current = resolved.snapshot
           setTasks(resolved.snapshot)
@@ -268,7 +266,7 @@ export function useTasks(auth = null) {
             {
               id: crypto.randomUUID(),
               action: error.action,
-              title: localTask?.title ?? error.remoteTask?.title ?? 'Task',
+              title: resolved.conflictTitle,
             },
           ])
           setSyncError(false)

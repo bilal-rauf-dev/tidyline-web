@@ -110,13 +110,17 @@ function withoutTask(operation, taskId) {
 export function resolveAccountTaskConflict(
   storage,
   userId,
-  { operationId, taskId, remoteTask, conflictCopy = null },
+  { operationId, taskId, remoteTask, createConflictCopy },
 ) {
   const current = readAccountSyncState(storage, userId)
   if (current.operations[0]?.id !== operationId) {
     throw new Error('The saved sync queue changed while a conflict was being resolved')
   }
 
+  // Use the snapshot that supplies the queued operations being removed. An
+  // edit can change this snapshot while the conflicting request is in flight.
+  const localTask = current.snapshot.find((task) => task.id === taskId)
+  const conflictCopy = localTask ? createConflictCopy?.(localTask) : null
   const remaining = current.operations
     .map((operation) => withoutTask(operation, taskId))
     .filter(Boolean)
@@ -135,7 +139,7 @@ export function resolveAccountTaskConflict(
 
   const next = { ...current, snapshot, operations: remaining, hasSnapshot: true }
   writeAccountSyncState(storage, userId, next)
-  return next
+  return { ...next, conflictTitle: localTask?.title ?? remoteTask?.title ?? 'Task' }
 }
 
 export function acknowledgeAccountOperation(storage, userId, operationId) {

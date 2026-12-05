@@ -38,6 +38,7 @@ Do not mark a work item complete from a static code check alone when its accepta
 
 ## Evidence and next checks
 
+- REL-02 and REL-04 browser regression, 2026-12-05. The account API fixture verifies that a queued edit survives reload during a backend outage and reaches the API on retry. Two isolated browser contexts also verified that an edit queued while an older request was in flight reached both contexts as the conflict copy, alongside the newer account version. Live Supabase outage and convergence checks remain open.
 - REL-01: `task-data-tests` rejects malformed or duplicate task records; smoke tests render the recovery screen; a local browser showed import review and Cancel without replacing tasks. Guest task creation survived a page reload. Completed 2026-09-18.
 - REL-02: The per-account task snapshot and pending operations are stored together before network submission. Unit checks cover replay, acknowledgement, account separation, and storage failure. A live account task persisted across reload, disappeared after sign-out, and returned after signing back in on 2026-09-19. A two-device outage and replay test is still needed before completion.
 - REL-03: The client now calls the transactional `replace_user_tasks` function in `supabase_migrations/20260918_atomic_task_replace.sql`. Apply that migration to each backend before using cloud import or undo. A live rollback test with a forced insert error remains.

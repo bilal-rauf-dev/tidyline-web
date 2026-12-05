@@ -130,14 +130,33 @@ const resolvedConflict = resolveAccountTaskConflict(conflictStorage, 'account-a'
   operationId: 'stale-edit',
   taskId: example.id,
   remoteTask: remoteEdit,
-  conflictCopy,
+  createConflictCopy: (task) => ({
+    ...task,
+    id: 'task-conflict-copy',
+    title: `${task.title} (conflict copy)`,
+    _syncRevision: 1,
+  }),
 })
 assert.deepEqual(resolvedConflict.snapshot, [conflictCopy, remoteEdit])
+assert.equal(resolvedConflict.conflictTitle, latestLocal.title)
 assert.equal(resolvedConflict.operations.length, 1)
 assert.equal(resolvedConflict.operations[0].tasks[0].id, conflictCopy.id)
 assert.equal(resolvedConflict.operations[0].expectedRevisions[conflictCopy.id], 0)
 assert.equal(resolvedConflict.operations.some((operation) =>
   operation.tasks?.some((task) => task.id === example.id)), false)
+
+enqueueAccountOperations(conflictStorage, 'account-b', [], [
+  { id: 'in-flight-edit', kind: 'upsert', tasks: [staleLocal], expectedRevisions: { [example.id]: 1 } },
+  { id: 'later-delete', kind: 'delete', ids: [example.id], expectedRevisions: { [example.id]: 2 } },
+])
+const resolvedAfterDelete = resolveAccountTaskConflict(conflictStorage, 'account-b', {
+  operationId: 'in-flight-edit',
+  taskId: example.id,
+  remoteTask: remoteEdit,
+  createConflictCopy: () => assert.fail('A task deleted from the latest snapshot cannot be copied'),
+})
+assert.deepEqual(resolvedAfterDelete.snapshot, [remoteEdit])
+assert.deepEqual(resolvedAfterDelete.operations, [])
 console.log('ok    Concurrent task edits preserve both versions for review')
 
 const accountTask = { ...example, createdAt: '2026-09-01T00:00:00+00:00' }

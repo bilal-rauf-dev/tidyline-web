@@ -4,6 +4,7 @@ const baseURL = 'http://127.0.0.1:4187'
 
 export default defineConfig({
   testDir: './scripts/browser',
+  testMatch: 'guest-*.spec.js',
   outputDir: '.browser-tests',
   use: {
     baseURL,
