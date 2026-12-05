@@ -57,7 +57,12 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME)
-    const cached = await cache.match(event.request)
+    // Look up fingerprinted build files the same way they were precached.
+    // Their script and stylesheet requests can carry an Origin header that
+    // the install request did not, which matters when the server varies on it.
+    const precachedAsset = !url.search && url.pathname.startsWith('/assets/') &&
+      PRECACHE_URLS.includes(url.pathname)
+    const cached = await cache.match(precachedAsset ? url.pathname : event.request)
     if (cached) return cached
     const response = await fetch(event.request)
     if (response.ok) await cache.put(event.request, response.clone())

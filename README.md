@@ -79,7 +79,7 @@ Add a task with a deadline and TidyLine automatically places it into the right t
 *The five accent options available under Settings → Appearance. Pick one hue to carry every highlight, button, and today marker in the app.*
 
 > [!NOTE]
-> TidyLine runs in an ordinary browser without installation. Guest tasks are saved in that browser. A configured Supabase backend enables signed-in task sync. Production builds save core files for offline use, but offline reload still needs verification in ordinary browsers and devices. Open-page reminders work without installation. Optional background delivery requires the Web Push server setup; on iPhone and iPad, Web Push also requires adding the app to the Home Screen.
+> TidyLine runs in an ordinary browser without installation. Guest tasks are saved in that browser. A configured Supabase backend enables signed-in task sync. Production builds save core files for offline use. Offline reload and guest edits are tested in desktop Chrome and Edge, and mobile verification is still open. Open-page reminders work without installation. Optional background delivery requires the Web Push server setup. On iPhone and iPad, Web Push also requires adding the app to the Home Screen.
 
 ## Tech stack
 
@@ -87,7 +87,7 @@ Add a task with a deadline and TidyLine automatically places it into the right t
 - [wouter](https://github.com/molefrog/wouter) for routing
 - [chrono-node](https://github.com/wanasit/chrono) for natural-language date parsing in quick-add
 - [Supabase Auth](https://supabase.com/auth) for optional Google sign-in — entirely opt-in; see [Local development](#local-development)
-- ESLint for linting, plus a set of custom smoke-test and parser-test scripts (no traditional test framework)
+- ESLint for linting, Playwright for browser tests, and Node scripts for smoke and parser tests
 
 ## Local development
 
@@ -106,6 +106,15 @@ npm run lint    # ESLint
 npm run build   # Production build
 npm run check   # Lint + task data tests + build + smoke/parser tests
 ```
+
+The browser tests build and preview the production app on local loopback with Supabase disabled. They cover offline guest edits and retrying a failed Quick Add save.
+
+```bash
+npx playwright install chromium
+npm run browser-tests
+```
+
+Set `TIDYLINE_BROWSER_CHANNEL` to `chrome` or `msedge` to use an installed browser instead.
 
 ## Live preview
 

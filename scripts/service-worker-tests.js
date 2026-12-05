@@ -12,14 +12,24 @@ let networkStatus = 200
 function cacheFor(name) {
   if (!stores.has(name)) stores.set(name, new Map())
   const entries = stores.get(name)
-  const key = (request) => typeof request === 'string'
-    ? request
-    : new URL(request.url).pathname
+  const key = (request) => {
+    if (typeof request === 'string') return request
+    const url = new URL(request.url)
+    return url.pathname + url.search
+  }
   return {
     addAll: async (urls) => {
-      for (const url of urls) entries.set(url, new Response(`cached:${url}`))
+      for (const url of urls) {
+        const headers = url.startsWith('/assets/') ? { Vary: 'Origin' } : undefined
+        entries.set(url, new Response(`cached:${url}`, { headers }))
+      }
     },
-    match: async (request) => entries.get(key(request))?.clone() ?? null,
+    match: async (request) => {
+      const response = entries.get(key(request))
+      // Precache requests for these assets have no Origin header.
+      if (response?.headers.get('vary') === 'Origin' && request.headers?.origin) return null
+      return response?.clone() ?? null
+    },
     put: async (request, response) => { entries.set(key(request), response.clone()) },
   }
 }
@@ -76,10 +86,10 @@ await statusWork
 assert.equal(statusMessage.ready, true)
 
 offline = true
-async function fetchThroughWorker(path, mode = 'navigate') {
+async function fetchThroughWorker(path, mode = 'navigate', headers = {}) {
   let responsePromise
   listeners.get('fetch')({
-    request: { method: 'GET', mode, url: `http://localhost${path}` },
+    request: { method: 'GET', mode, url: `http://localhost${path}`, headers },
     respondWith: (promise) => { responsePromise = promise },
   })
   return responsePromise ? await responsePromise : null
@@ -95,9 +105,12 @@ assert.equal(await unavailableRoute.text(), 'cached:/')
 
 offline = true
 networkStatus = 200
-const assetPath = [...entries.keys()].find((url) => url.endsWith('.js'))
-const asset = await fetchThroughWorker(assetPath, 'same-origin')
-assert.equal(await asset.text(), `cached:${assetPath}`)
+for (const assetPath of [...entries.keys()].filter((url) => url.startsWith('/assets/'))) {
+  const headers = { origin: 'http://localhost' }
+  const asset = await fetchThroughWorker(assetPath, 'cors', headers)
+  assert.equal(await asset.text(), `cached:${assetPath}`)
+  await assert.rejects(fetchThroughWorker(`${assetPath}?modified=1`, 'cors', headers), /network unavailable/)
+}
 assert.equal(await fetchThroughWorker('/api/tasks', 'same-origin'), null)
 
 let pushWork

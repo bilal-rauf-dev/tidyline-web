@@ -2,7 +2,7 @@
 
 Updated: 2026-12-05
 Repository: `D:\Developer files\Tidy Line\tidyline-web`
-Main baseline: `997e4e9` (merge of PR #17, after the reliability work in PR #16)
+Main baseline: `a84f454` (merge of PR #18, after the reliability work in PR #16)
 Original audit: `0407ea0` (editorial dashboard redesign)
 
 ## Product purpose
@@ -56,13 +56,14 @@ Important behavioral contracts from `design.md`:
 - Quick Add supports explicit due times, priority, and `plan today`. The Board uses all draft fields to identify the form and clears the draft query after a successful save. A guest browser pass confirmed that a change from 8 PM to 9 PM refreshed the form and its relative reminder, that tasks persisted after reload, and that priorities could be filtered and edited.
 - Calendar workload redistribution moved a flexible task to its proposed date after confirmation. The new deadline persisted after reload in guest mode.
 - Task imports validate the full collection and show a review step. Local load failures preserve the original data and expose recovery controls. Account replacement and conflict handling depend on the Supabase migrations documented in the improvement plan.
+- `npm run browser-tests` covers production offline reload and edits across Settings and Board, and a timed Quick Add save that fails once and succeeds on retry. Both cases passed in desktop Chrome and Edge on Windows. The offline regression came from an `Origin` mismatch between precaching and browser asset requests.
 - `npm run check` covers lint, production build, task data and sync logic, reminder rules, service-worker simulation, page smoke, phase tests, and 44 parser cases. Parser output goes to the ignored `.parser-tests/run/` directory. Legacy bundles under `.logic-tests/` and `.test-build/` remain tracked.
 
 ## Remaining verification
 
 - Verify signed-in outage replay, atomic replacement rollback, and revision conflicts on a migrated test backend across two devices.
-- Verify closed-page Web Push, offline reload, and the outstanding keyboard, zoom, accessibility, and touch cases in the device matrix.
-- Add repeatable browser interaction coverage for the guest and account journeys as they are verified.
+- Verify closed-page Web Push, offline reload on physical devices, and the outstanding keyboard, zoom, accessibility, and touch cases in the device matrix.
+- Extend browser coverage to account sync, reminders, and the other guest journeys as they are verified.
 
 ## Working conventions
 
