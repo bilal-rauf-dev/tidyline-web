@@ -50,6 +50,7 @@ export function BoardPage({
 
   const prefilledTitle = params.get('title') || ''
   const prefilledDeadline = params.get('deadline') || ''
+  const prefilledDeadlineTime = params.get('deadlineTime') || ''
   const prefilledTags = params.get('tags') || ''
 
   const prefilledDetails = useMemo(() => {
@@ -78,6 +79,9 @@ export function BoardPage({
       details.energyLevel = energy === 'deep' ? 'deep-focus' : energy
     }
 
+    const priority = localParams.get('priority')
+    if (priority) details.priority = priority
+
     const planForToday = localParams.get('planForToday')
     if (planForToday === 'true') {
       details.plannedDate = toDateStr(new Date())
@@ -93,6 +97,7 @@ export function BoardPage({
       const reminder = { kind: 'relative', minutesBefore: Number(minutes) }
       return [{ ...reminder, id: reminderKey(reminder) }]
     }
+
     return null
   }, [search])
 
@@ -309,6 +314,7 @@ export function BoardPage({
           templates={templates}
           initialTitle={prefilledTitle}
           initialDeadline={prefilledDeadline}
+          initialDeadlineTime={prefilledDeadlineTime}
           initialTags={prefilledTags}
           initialDetails={prefilledDetails}
           initialReminders={prefilledReminders}
