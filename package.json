@@ -13,6 +13,7 @@
     "task-data-tests": "node scripts/task-data-tests.js",
     "push-reminder-tests": "node scripts/push-reminder-tests.js",
     "service-worker-tests": "node scripts/service-worker-tests.js",
+    "browser-tests": "playwright test",
     "phase1-smoke": "vite build --ssr scripts/phase1-smoke.js --outDir .phase1-smoke --logLevel warn && node .phase1-smoke/phase1-smoke.js",
     "phase2-smoke": "vite build --ssr scripts/phase2-smoke.js --outDir .phase2-smoke --logLevel warn && node .phase2-smoke/phase2-smoke.js",
     "phase3-smoke": "vite build --ssr scripts/phase3-smoke.js --outDir .phase3-smoke --logLevel warn && node .phase3-smoke/phase3-smoke.js",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@playwright/test": "^1.65.2",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",

@@ -5,10 +5,10 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  // `.smoke` and sibling dirs hold generated SSR bundle output, not authored source.
+  // Ignore generated builds, test output, and archived bundles.
   globalIgnores([
     'dist', '.smoke', '.phase1-smoke', '.phase2-smoke', '.phase3-smoke',
-    '.parser-tests', '.logic-tests', '.test-build', '_to_delete',
+    '.parser-tests', '.logic-tests', '.test-build', '.browser-tests', '_to_delete',
   ]),
   {
     // Build config and tooling scripts run in Node, not the browser.
