@@ -103,6 +103,7 @@ export function CalendarPage({
           {weeks.flat().map(({ dateStr, day, inMonth }) => {
             const dayTasks = tasksByDate[dateStr] ?? []
             const workload = getDayWorkload(dayTasks, overloadHours)
+            const taskSummary = dayTasks.length === 1 ? dayTasks[0].title : `${dayTasks.length} tasks`
             const classNames = ['calendar-day']
             if (!inMonth) classNames.push('outside')
             if (dateStr === today) classNames.push('today')
@@ -114,6 +115,9 @@ export function CalendarPage({
                 type="button"
                 key={dateStr}
                 className={classNames.join(' ')}
+                aria-label={`${formatDate(dateStr)}, ${taskSummary}${workload.overloaded ? ', overloaded' : ''}`}
+                aria-current={dateStr === today ? 'date' : undefined}
+                aria-pressed={dateStr === selectedDate}
                 onClick={() => setSelectedDate(dateStr)}
                 onDragOver={(event) => {
                   event.preventDefault()

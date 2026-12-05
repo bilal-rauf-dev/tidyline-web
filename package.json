@@ -9,8 +9,9 @@
     "build": "vite build && node scripts/build-service-worker.js && node --check dist/sw.js",
     "lint": "eslint .",
     "smoke": "vite build --mode test --ssr scripts/smoke.jsx --outDir .smoke --logLevel warn && node .smoke/smoke.js",
-    "check": "npm run lint && npm run task-data-tests && npm run push-reminder-tests && npm run build && npm run service-worker-tests && npm run smoke && npm run phase1-smoke && npm run phase2-smoke && npm run phase3-smoke && npm run parser-tests",
+    "check": "npm run lint && npm run task-data-tests && npm run database-tests && npm run push-reminder-tests && npm run build && npm run service-worker-tests && npm run smoke && npm run phase1-smoke && npm run phase2-smoke && npm run phase3-smoke && npm run parser-tests",
     "task-data-tests": "node scripts/task-data-tests.js",
+    "database-tests": "node scripts/database-tests.js",
     "push-reminder-tests": "node scripts/push-reminder-tests.js",
     "service-worker-tests": "node scripts/service-worker-tests.js",
     "browser-tests": "playwright test",
@@ -29,6 +30,7 @@
     "wouter": "^3.10.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@eslint/js": "^9.39.4",
     "@playwright/test": "^1.65.2",
     "@types/react": "^19.2.14",
