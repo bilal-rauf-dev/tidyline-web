@@ -1,8 +1,8 @@
-export function OfflineBanner({ isAuthenticated }) {
+export function OfflineBanner({ isAuthenticated, offlineReady }) {
   return (
     <div className="offline-banner" role="status">
       You appear offline.
-      {' '}Keep this page open; reloading may need a connection.
+      {' '}{offlineReady ? 'An offline copy is available.' : 'Keep this page open. Reloading may need a connection.'}
       {' '}{isAuthenticated ? 'Task changes will sync when your connection returns.' : 'Guest tasks stay in this browser.'}
     </div>
   )

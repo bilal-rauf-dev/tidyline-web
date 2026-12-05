@@ -6,6 +6,7 @@ const listeners = new Map()
 const stores = new Map()
 const shownNotifications = []
 const openedWindows = []
+const windowClients = []
 let offline = false
 let networkStatus = 200
 
@@ -44,7 +45,7 @@ const context = {
     },
     clients: {
       claim: async () => {},
-      matchAll: async () => [],
+      matchAll: async () => windowClients,
       openWindow: async (url) => { openedWindows.push(url) },
     },
   },
@@ -126,16 +127,53 @@ assert.equal(shownNotifications.length, 1)
 assert.equal(shownNotifications[0].title, 'Submit report')
 assert.equal(shownNotifications[0].options.data.url, '/board?expand=task-1')
 
-let clickWork
-listeners.get('notificationclick')({
-  action: '',
-  notification: {
-    data: shownNotifications[0].options.data,
-    close: () => {},
-  },
-  waitUntil: (promise) => { clickWork = promise },
-})
-await clickWork
+async function clickNotification(action, data = shownNotifications[0].options.data) {
+  let clickWork
+  listeners.get('notificationclick')({
+    action,
+    notification: { data, close: () => {} },
+    waitUntil: (promise) => { clickWork = promise },
+  })
+  await clickWork
+}
+
+await clickNotification('')
 assert.deepEqual(openedWindows, ['http://localhost/board?expand=task-1'])
+
+const actions = []
+const navigations = []
+const focused = []
+function windowClient(name, isFocused) {
+  const client = {
+    focused: isFocused,
+    postMessage: (message) => actions.push([name, message.action, message.taskId, message.reminderId]),
+    navigate: async (url) => {
+      navigations.push([name, url])
+      return client
+    },
+    focus: async () => { focused.push(name) },
+  }
+  return client
+}
+
+windowClients.push(windowClient('other', false), windowClient('active', true))
+await clickNotification('complete')
+await clickNotification('snooze')
+assert.deepEqual(actions, [
+  ['active', 'complete', 'task-1', 'rel:60'],
+  ['active', 'snooze', 'task-1', 'rel:60'],
+])
+assert.deepEqual(navigations, [])
+await clickNotification('')
+await clickNotification('', { url: '/\\example.invalid' })
+assert.deepEqual(navigations, [
+  ['active', 'http://localhost/board?expand=task-1'],
+  ['active', 'http://localhost/board'],
+])
+assert.deepEqual(focused, ['active', 'active'])
+windowClients[1].navigate = async () => { throw new Error('Window closed') }
+await clickNotification('')
+assert.equal(openedWindows.at(-1), 'http://localhost/board?expand=task-1')
+assert.equal(openedWindows.length, 2)
 
 console.log('ok    Production worker restores cached routes and handles background reminders')

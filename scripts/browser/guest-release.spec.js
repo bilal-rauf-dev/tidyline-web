@@ -97,6 +97,37 @@ test('task recovery downloads the unchanged unreadable snapshot', async ({ page 
   expect(await readFile(await download.path(), 'utf8')).toBe(original)
 })
 
+test('a keyboard user can schedule and adjust a task without dragging', async ({ page }) => {
+  await startGuest(page)
+  await quickAdd(page, 'Keyboard planning task tomorrow for 30m')
+  await page.keyboard.press('Control+k')
+  const commands = page.getByRole('textbox', { name: 'Command search' })
+  await commands.pressSequentially('Go to Day planner')
+  await commands.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Day planner' })).toBeVisible()
+
+  const start = page.getByLabel('Start time for Keyboard planning task')
+  const schedule = page.getByRole('button', { name: 'Schedule', exact: true })
+  await start.focus()
+  // Native time inputs can have separate Tab stops for hours, minutes, and AM/PM.
+  for (let tabs = 0; tabs < 5 && !await schedule.evaluate((button) => button === document.activeElement); tabs++) {
+    await page.keyboard.press('Tab')
+  }
+  await expect(schedule).toBeFocused()
+  await page.keyboard.press('Enter')
+  const scheduled = page.getByRole('region', { name: 'Adjust scheduled tasks' })
+  const minutes = scheduled.getByLabel('Minutes')
+  await expect(minutes).toHaveValue('30')
+  await minutes.press('ArrowUp')
+  await expect(minutes).toHaveValue('45')
+  await page.keyboard.press('Tab')
+  await expect(scheduled.getByRole('button', { name: 'Save', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(scheduled.getByRole('button', { name: 'Save', exact: true })).toBeFocused()
+  await page.reload()
+  await expect(minutes).toHaveValue('45')
+})
+
 test.describe('narrow touch viewport', () => {
   test.use({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true, timezoneId: 'UTC' })
 

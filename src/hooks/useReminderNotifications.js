@@ -1,15 +1,17 @@
 import { useEffect, useRef } from 'react'
-import { notifyReminder } from '../utils/notifications'
-import { formatDate } from '../utils/dates'
+import { getNotificationPermission, notifyReminder } from '../utils/notifications'
+import { formatDeadline } from '../utils/dates'
 import { reminderInstances } from '../utils/reminders'
 
 const CHECK_INTERVAL_MS = 15000
 export const SNOOZE_MINUTES = 10
 
+function notificationKey(taskId, reminderId) {
+  return JSON.stringify([taskId, reminderId])
+}
+
 export function useReminderNotifications(tasks, { onComplete, enabled = true } = {}) {
-  const firedRef = useRef(new Set())
   const snoozedRef = useRef(new Map())
-  const startedAtRef = useRef(null)
   const tasksRef = useRef(tasks)
 
   // Kept in sync via an effect so the checker always sees the latest tasks
@@ -36,11 +38,12 @@ export function useReminderNotifications(tasks, { onComplete, enabled = true } =
         onComplete?.(data.taskId)
       }
 
-      if (data.action === 'snooze' && data.taskId) {
-        snoozedRef.current.set(
-          `${data.taskId}:${data.reminderId}`,
-          Date.now() + SNOOZE_MINUTES * 60000,
-        )
+      if (data.action === 'snooze' && data.taskId && data.reminderId) {
+        snoozedRef.current.set(notificationKey(data.taskId, data.reminderId), {
+          taskId: data.taskId,
+          reminderId: data.reminderId,
+          dueAt: Date.now() + SNOOZE_MINUTES * 60000,
+        })
       }
     }
 
@@ -49,15 +52,15 @@ export function useReminderNotifications(tasks, { onComplete, enabled = true } =
   }, [onComplete])
 
   useEffect(() => {
-    if (!enabled) {
-      startedAtRef.current = null
-      return undefined
-    }
-    startedAtRef.current = Date.now()
+    if (!enabled) return undefined
+    let lastCheckedAt = Date.now()
 
     function checkReminders() {
       const now = Date.now()
-      const windowStart = startedAtRef.current
+      if (now <= lastCheckedAt) return
+      const windowStart = lastCheckedAt
+      lastCheckedAt = now
+      if (getNotificationPermission() !== 'granted') return
 
       tasksRef.current.forEach((task) => {
         if (task.done || task.archived || !task.deadline) {
@@ -65,29 +68,13 @@ export function useReminderNotifications(tasks, { onComplete, enabled = true } =
         }
 
         task.reminders.forEach((reminder) => {
-          const snoozeKey = `${task.id}:${reminder.id}`
-          const snoozedUntil = snoozedRef.current.get(snoozeKey)
-
-          if (snoozedUntil && now < snoozedUntil) {
-            return
-          }
+          if (snoozedRef.current.has(notificationKey(task.id, reminder.id))) return
 
           reminderInstances(task, reminder, windowStart, now).forEach((instance) => {
-            const key = snoozedUntil ? `${instance.key}:${snoozedUntil}` : instance.key
-
-            if (firedRef.current.has(key)) {
-              return
-            }
-
-            // Only fire things that came due during this session.
-            if (instance.at > now || instance.at < windowStart) {
-              return
-            }
-
-            firedRef.current.add(key)
+            if (instance.at <= windowStart || instance.at > now) return
             notifyReminder({
               title: task.title,
-              body: `Deadline: ${formatDate(task.deadline)}`,
+              body: `Deadline: ${formatDeadline(task.deadline, task.deadlineTime)}`,
               taskId: task.id,
               reminderId: reminder.id,
             })
@@ -96,31 +83,21 @@ export function useReminderNotifications(tasks, { onComplete, enabled = true } =
       })
 
       // Fire any snoozes whose time has come.
-      snoozedRef.current.forEach((dueAt, key) => {
-        if (now < dueAt || firedRef.current.has(`snooze:${key}:${dueAt}`)) {
-          return
-        }
-
-        const [taskId, reminderId] = key.split(':')
-        const task = tasksRef.current.find((entry) => entry.id === taskId)
-
-        if (!task || task.done || task.archived) {
-          snoozedRef.current.delete(key)
-          return
-        }
-
-        firedRef.current.add(`snooze:${key}:${dueAt}`)
+      snoozedRef.current.forEach(({ dueAt, taskId, reminderId }, key) => {
+        if (now < dueAt) return
         snoozedRef.current.delete(key)
+        const task = tasksRef.current.find((entry) => entry.id === taskId)
+        if (!task || task.done || task.archived || !task.deadline ||
+            !task.reminders.some((reminder) => reminder.id === reminderId)) return
         notifyReminder({
           title: task.title,
-          body: `Snoozed reminder — deadline ${formatDate(task.deadline)}`,
+          body: `Snoozed reminder — deadline ${formatDeadline(task.deadline, task.deadlineTime)}`,
           taskId,
           reminderId,
         })
       })
     }
 
-    checkReminders()
     const id = setInterval(checkReminders, CHECK_INTERVAL_MS)
     return () => clearInterval(id)
   }, [enabled])
