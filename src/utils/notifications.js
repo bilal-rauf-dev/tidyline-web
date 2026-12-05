@@ -48,11 +48,9 @@ export async function registerNotificationWorker() {
 
 /** Short two-tone chime, synthesised so no audio asset ships with the app. */
 export function playChime() {
-  if (!isSoundEnabled()) {
-    return
-  }
-
   try {
+    if (!isSoundEnabled()) return
+
     const Ctor = window.AudioContext || window.webkitAudioContext
 
     if (!Ctor) {
@@ -85,7 +83,7 @@ export function playChime() {
   }
 }
 
-export function notifyReminder({ title, body, taskId, reminderId }) {
+export async function notifyReminder({ title, body, taskId, reminderId }) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
     return
   }
@@ -99,14 +97,21 @@ export function notifyReminder({ title, body, taskId, reminderId }) {
   }
 
   if (workerRegistration?.showNotification) {
-    workerRegistration.showNotification(title, payload).catch((error) => {
+    try {
+      await workerRegistration.showNotification(title, payload)
+      return
+    } catch (error) {
       console.warn('[TidyLine] Could not display reminder:', error)
-    })
-    return
+    }
   }
 
   try {
-    new Notification(title, payload)
+    const notification = new Notification(title, payload)
+    notification.onclick = () => {
+      notification.close()
+      window.focus()
+      window.location.assign(payload.data.url)
+    }
   } catch (error) {
     console.warn('[TidyLine] Could not display reminder:', error)
   }

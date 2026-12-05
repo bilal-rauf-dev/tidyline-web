@@ -450,7 +450,7 @@ function App() {
       )}
 
       <div className="app-content">
-        {!isOnline && <OfflineBanner isAuthenticated={auth.isAuthenticated} />}
+        {!isOnline && <OfflineBanner isAuthenticated={auth.isAuthenticated} offlineReady={offlineReady} />}
         {/* One-time migration banner */}
         {showMigrationBanner && (
           <MigrationBanner

@@ -2,7 +2,7 @@
 
 Updated: 2026-12-05
 Repository: `D:\Developer files\Tidy Line\tidyline-web`
-Main baseline: `3a13c08` (merge of PR #20)
+Main baseline: `f855f20` (merge of PR #21)
 Original audit: `0407ea0` (editorial dashboard redesign)
 
 ## Product purpose
@@ -59,14 +59,16 @@ Important behavioral contracts from `design.md`:
 - `npm run browser-account-tests` uses a test-only account API. It verifies that conflict handling keeps the latest edit queued during an in-flight request, and that an edit survives a backend outage and reload and syncs on retry. Live Supabase verification remains open.
 - `npm run browser-tests` covers production offline reload and edits across Settings and Board, and a timed Quick Add save that fails once and succeeds on retry. Both cases passed in desktop Chrome and Edge on Windows. The offline regression came from an `Origin` mismatch between precaching and browser asset requests.
 - Guest browser tests also cover import rejection, cancellation and replacement, downloading an unreadable snapshot, modal focus and shortcuts, and a 320 CSS pixel touch viewport for planning controls and all seven routes in both themes.
+- The guest suite verifies keyboard scheduling and focus after saving a planner adjustment, and checks the offline banner after the service worker has cached the app.
+- Open-page reminder checks cover allowed and denied permission states, an explicit due-time offset, one snoozed delivery, and opening the task after falling back from a worker display failure. The service-worker simulation verifies that a reminder action is forwarded to one tab without reloading it.
 - `npm run database-tests` applies the task schema and replacement migration in PostgreSQL. It verifies rollback after a bad insert and checks that existing tasks from both accounts survive the failure.
 - `npm run check` covers lint, production build, task data and sync logic, reminder rules, service-worker simulation, page smoke, phase tests, and 44 parser cases. Parser output goes to the ignored `.parser-tests/run/` directory. Legacy bundles under `.logic-tests/` and `.test-build/` remain tracked.
 
 ## Remaining verification
 
 - Verify signed-in outage replay, atomic replacement rollback, and revision conflicts on a migrated test backend across two devices.
-- Verify closed-page Web Push, offline reload on physical devices, and the outstanding keyboard, browser zoom, screen-reader, and physical touch cases in the device matrix.
-- Extend browser coverage to live account sync, reminders, and the other guest journeys as they are verified.
+- Verify native notification display and closed-page Web Push, and check offline reload on physical devices. The reminder browser tests substitute for the browser notification UI.
+- Complete native browser zoom, screen-reader, and physical touch cases in the device matrix.
 
 ## Working conventions
 

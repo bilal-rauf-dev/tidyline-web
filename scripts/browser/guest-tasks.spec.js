@@ -19,6 +19,7 @@ test('guest tasks can be edited after an offline reload', async ({ context, page
   await expect(page.getByText('Core files saved', { exact: true })).toBeVisible()
 
   await context.setOffline(true)
+  await expect(page.getByText('An offline copy is available.', { exact: false })).toBeVisible()
   const [stylesheet, settingsResponse] = await Promise.all([
     page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('.css')),
     page.reload(),

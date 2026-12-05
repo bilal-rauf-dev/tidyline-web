@@ -79,6 +79,15 @@ self.addEventListener('message', (event) => {
   })())
 })
 
+function reminderPath(value) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/board'
+  try {
+    const url = new URL(value, self.location.origin)
+    if (url.origin === self.location.origin) return `${url.pathname}${url.search}${url.hash}`
+  } catch { /* Use the Board for an invalid notification URL. */ }
+  return '/board'
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     let payload = {}
@@ -90,9 +99,7 @@ self.addEventListener('push', (event) => {
 
     const taskId = typeof payload.taskId === 'string' ? payload.taskId : null
     const reminderId = typeof payload.reminderId === 'string' ? payload.reminderId : 'background'
-    const url = typeof payload.url === 'string' && payload.url.startsWith('/') && !payload.url.startsWith('//')
-      ? payload.url
-      : '/board'
+    const url = reminderPath(payload.url)
 
     await self.registration.showNotification(payload.title || 'TidyLine reminder', {
       body: payload.body || 'A task reminder is due.',
@@ -116,25 +123,27 @@ self.addEventListener('notificationclick', (event) => {
         type: 'window',
         includeUncontrolled: true,
       })
-      const targetPath = typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//')
-        ? data.url
-        : '/board'
-      const targetUrl = new URL(targetPath, self.location.origin).href
+      const client = clientList.find((entry) => entry.focused) ?? clientList[0]
+      const targetUrl = new URL(reminderPath(data.url), self.location.origin).href
 
-      clientList.forEach((client) => {
+      if (client && data.taskId && (action === 'complete' || action === 'snooze')) {
         client.postMessage({
           source: 'tidyline-notification',
-          action: action || 'open',
+          action,
           taskId: data.taskId,
           reminderId: data.reminderId,
         })
-      })
+        return
+      }
 
-      if (clientList.length > 0 && 'focus' in clientList[0]) {
-        if ('navigate' in clientList[0]) await clientList[0].navigate(targetUrl)
-        await clientList[0].focus()
-      } else if (self.clients.openWindow) {
-        await self.clients.openWindow(targetUrl)
+      let openedClient
+      try {
+        openedClient = await client?.navigate?.(targetUrl)
+      } catch { /* The selected window may have closed during navigation. */ }
+      if (openedClient) {
+        await openedClient.focus()
+      } else {
+        await self.clients.openWindow?.(targetUrl)
       }
     })(),
   )

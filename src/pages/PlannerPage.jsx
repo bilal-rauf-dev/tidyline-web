@@ -147,7 +147,7 @@ export function PlannerPage({ tasks, setScheduledStart, updateTask }) {
               <h3>Scheduled tasks</h3>
               <ul>
                 {scheduled.map((task) => (
-                  <li key={`${task.id}:${task.scheduledStart}:${durationMinutes(task)}`}>
+                  <li key={task.id}>
                     <strong>{task.title}</strong>
                     <form
                       className="planner-task-controls"
@@ -167,11 +167,11 @@ export function PlannerPage({ tasks, setScheduledStart, updateTask }) {
                     >
                       <label>
                         <span>Start time</span>
-                        <input type="time" name="time" defaultValue={task.scheduledStart.slice(11, 16)} min="06:00" max="21:45" step="900" required />
+                        <input key={task.scheduledStart} type="time" name="time" defaultValue={task.scheduledStart.slice(11, 16)} min="06:00" max="21:45" step="900" required />
                       </label>
                       <label>
                         <span>Minutes</span>
-                        <input type="number" name="duration" defaultValue={durationMinutes(task)} min="15" step="15" required />
+                        <input key={durationMinutes(task)} type="number" name="duration" defaultValue={durationMinutes(task)} min="15" step="15" required />
                       </label>
                       <button type="submit" className="secondary">Save</button>
                       <button type="button" className="secondary" onClick={() => setScheduledStart(task.id, null)}>
