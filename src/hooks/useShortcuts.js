@@ -14,10 +14,18 @@ export function isTypingTarget(target) {
 export function useShortcuts(handlers) {
   useEffect(() => {
     function onKeyDown(event) {
+      if (event.defaultPrevented) return
+
+      const paletteShortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k'
+      if (event.target?.closest?.('[role="dialog"][aria-modal="true"]')) {
+        if (paletteShortcut) event.preventDefault()
+        return
+      }
+
       const typing = isTypingTarget(event.target)
 
-      // Ctrl/Cmd+K works everywhere, including inside inputs.
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      // The workspace shortcut also works from text fields outside dialogs.
+      if (paletteShortcut) {
         event.preventDefault()
         handlers.onPalette?.()
         return

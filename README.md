@@ -104,10 +104,10 @@ Other useful scripts:
 ```bash
 npm run lint    # ESLint
 npm run build   # Production build
-npm run check   # Lint + task data tests + build + smoke/parser tests
+npm run check   # Lint, task data, PostgreSQL migrations, build, and smoke tests
 ```
 
-The browser tests build and preview the production app on local loopback with Supabase disabled. They cover offline guest edits and retrying a failed Quick Add save.
+The guest browser tests build and preview the production app on local loopback with Supabase disabled. They cover offline edits, failed saves, import and recovery, dialog keyboard behavior, and narrow-screen planning and navigation.
 
 ```bash
 npx playwright install chromium
@@ -117,6 +117,8 @@ npm run browser-tests
 Set `TIDYLINE_BROWSER_CHANNEL` to `chrome` or `msedge` to use an installed browser instead.
 
 Run `npm run browser-account-tests` to check account sync with a test-only API fixture. It covers a queued edit surviving reload and concurrent edits across two browser contexts. It requires no Supabase credentials or hosted project.
+
+Run `npm run database-tests` to verify the task-replacement migration against an in-memory PostgreSQL database. This check also runs as part of `npm run check`.
 
 ## Live preview
 

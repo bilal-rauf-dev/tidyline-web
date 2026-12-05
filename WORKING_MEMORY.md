@@ -2,7 +2,7 @@
 
 Updated: 2026-12-05
 Repository: `D:\Developer files\Tidy Line\tidyline-web`
-Main baseline: `8de30e7` (merge of PR #19)
+Main baseline: `3a13c08` (merge of PR #20)
 Original audit: `0407ea0` (editorial dashboard redesign)
 
 ## Product purpose
@@ -58,12 +58,14 @@ Important behavioral contracts from `design.md`:
 - Task imports validate the full collection and show a review step. Local load failures preserve the original data and expose recovery controls. Account replacement and conflict handling depend on the Supabase migrations documented in the improvement plan.
 - `npm run browser-account-tests` uses a test-only account API. It verifies that conflict handling keeps the latest edit queued during an in-flight request, and that an edit survives a backend outage and reload and syncs on retry. Live Supabase verification remains open.
 - `npm run browser-tests` covers production offline reload and edits across Settings and Board, and a timed Quick Add save that fails once and succeeds on retry. Both cases passed in desktop Chrome and Edge on Windows. The offline regression came from an `Origin` mismatch between precaching and browser asset requests.
+- Guest browser tests also cover import rejection, cancellation and replacement, downloading an unreadable snapshot, modal focus and shortcuts, and a 320 CSS pixel touch viewport for planning controls and all seven routes in both themes.
+- `npm run database-tests` applies the task schema and replacement migration in PostgreSQL. It verifies rollback after a bad insert and checks that existing tasks from both accounts survive the failure.
 - `npm run check` covers lint, production build, task data and sync logic, reminder rules, service-worker simulation, page smoke, phase tests, and 44 parser cases. Parser output goes to the ignored `.parser-tests/run/` directory. Legacy bundles under `.logic-tests/` and `.test-build/` remain tracked.
 
 ## Remaining verification
 
 - Verify signed-in outage replay, atomic replacement rollback, and revision conflicts on a migrated test backend across two devices.
-- Verify closed-page Web Push, offline reload on physical devices, and the outstanding keyboard, zoom, accessibility, and touch cases in the device matrix.
+- Verify closed-page Web Push, offline reload on physical devices, and the outstanding keyboard, browser zoom, screen-reader, and physical touch cases in the device matrix.
 - Extend browser coverage to live account sync, reminders, and the other guest journeys as they are verified.
 
 ## Working conventions
