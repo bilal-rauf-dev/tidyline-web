@@ -186,10 +186,10 @@ const cases = [
   ],
   [
     'BoardPage Quick Add draft',
-    <Router ssrPath="/board" ssrSearch={`?add=1&title=Review+proposal&deadline=${iso(3)}&tags=team&reminderMinutes=60&planForToday=true`}>
+    <Router ssrPath="/board" ssrSearch={`?add=1&title=Review+proposal&deadline=${iso(3)}&deadlineTime=20%3A00&tags=team&reminderMinutes=60&priority=high&planForToday=true`}>
       {board}
     </Router>,
-    ['value="Review proposal"', `value="${iso(3)}"`, 'value="team"', '1h before'],
+    ['value="Review proposal"', `value="${iso(3)}"`, 'value="20:00"', 'value="team"', '1h before', '7:00 PM', 'High priority'],
   ],
   [
     'CalendarPage',

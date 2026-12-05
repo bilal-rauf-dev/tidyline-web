@@ -37,7 +37,6 @@ function createEmptyDetails() {
     durationUnit: 'min',
     recurrence: null,
     startDate: '',
-    plannedDate: null,
     energyLevel: '',
     priority: '',
     plannedDate: '',
@@ -174,7 +173,6 @@ export function TaskForm({
           ? null
           : { value: Number(details.durationValue), unit: details.durationUnit },
       startDate: details.startDate || null,
-      plannedDate: details.plannedDate,
       energyLevel: details.energyLevel || null,
       priority: details.priority || null,
       status: details.status,
