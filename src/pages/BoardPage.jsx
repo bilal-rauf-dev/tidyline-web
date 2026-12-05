@@ -18,7 +18,7 @@ import { SavedFilterBar } from '../components/SavedFilterBar'
 import { ArchiveIcon } from '../components/icons'
 
 const DRAFT_PARAMS = new Set([
-  'title', 'deadline', 'tags', 'startDate', 'reminderMinutes', 'durationMinutes',
+  'title', 'deadline', 'deadlineTime', 'tags', 'startDate', 'reminderMinutes', 'durationMinutes',
   'recurrence', 'priority', 'energy', 'planForToday',
 ])
 
@@ -285,14 +285,16 @@ export function BoardPage({
   }
 
   function addBoardTask(task) {
-    addTask(task)
+    const added = addTask(task)
 
-    if (draftParams.length > 0) {
+    if (added && draftParams.length > 0) {
       for (const [key] of draftParams) params.delete(key)
       const remaining = params.toString()
       const url = `${location}${remaining ? `?${remaining}` : ''}${window.location.hash}`
       navigate(url, { replace: true, state: window.history.state })
     }
+
+    return added
   }
 
   return (

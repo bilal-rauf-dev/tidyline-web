@@ -2,18 +2,16 @@
 
 Updated: 2026-12-05
 Repository: `D:\Developer files\Tidy Line\tidyline-web`
-Main baseline: `46bc35f` (merge of the `backend` branch)
+Main baseline: `997e4e9` (merge of PR #17, after the reliability work in PR #16)
 Original audit: `0407ea0` (editorial dashboard redesign)
 
 ## Product purpose
 
 TidyLine is a local-first, deadline-driven task manager. A task is organized by how soon its deadline is, with Today through Later buckets, plus separate Upcoming, Overdue, Someday / Maybe, Calendar, Day Planner, Analytics, Settings, reminders, recurrence, templates, saved filters, workload awareness, and an end-of-day review.
 
-There is no *required* backend or account system: TidyLine still runs fully local-first out of the box, and task/preference data lives in browser `localStorage`; attachments are URL references rather than uploaded files.
+Guest tasks and preferences live in browser `localStorage`. Signed-in users can optionally use Supabase Auth, task storage, and settings storage. The app supports local-only use when Supabase is unconfigured. Attachments are URL references.
 
-**2026-08-29 update:** the `backend` branch adds an *optional* Supabase Auth integration (`src/supabaseClient.js`, `src/hooks/useAuth.js`) for Google sign-in, gated behind `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (see `.env.example`). Fixed a bug where an unconfigured/unreachable Supabase backend crashed the whole app at module load (see git history on this branch) — `supabaseClient.js` now exports `null` when unconfigured instead of throwing, and `useAuth.js`/the UI treat that as local-only mode rather than an error.
-
-**2026-12-05 status:** `main` includes optional Supabase task and settings storage for signed-in users. The local `origin/fix/browser-first-reliability` ref at `80a2fb7` contains a separate set of browser and sync changes, including task-data validation, import review, recovery UI, and an atomic account replacement migration. Its `docs/IMPROVEMENT_PLAN.md` and `docs/DEVICE_TEST_MATRIX.md` record implementation and device verification status for that branch.
+`docs/IMPROVEMENT_PLAN.md` tracks acceptance criteria, deployment prerequisites, and open verification. `docs/DEVICE_TEST_MATRIX.md` records browser and device results.
 
 ## Runtime and structure
 
@@ -23,7 +21,7 @@ There is no *required* backend or account system: TidyLine still runs fully loca
 - Central task state: `src/hooks/useTasks.js` (local and Supabase persistence, normalization, CRUD, recurrence materialization, reminders, bulk actions, undo, maintenance tick).
 - UI is split across `src/pages`, `src/components`, and `src/hooks`; derived business rules are mostly in `src/utils`.
 - Styling is concentrated in `src/App.css` with global tokens and theme/density rules in `src/index.css`.
-- Browser integrations: notifications and service worker (`src/utils/notifications.js`, `src/hooks/useReminderNotifications.js`, `public/sw.js`), browser audio, file import/export, local keyboard shortcuts, drag/drop and pointer interactions.
+- Browser integrations: open-page reminders, optional Web Push, app-shell caching (`public/sw.js`), browser audio, file import/export, keyboard shortcuts, and drag/drop.
 
 ## Persistence keys
 
@@ -35,10 +33,11 @@ There is no *required* backend or account system: TidyLine still runs fully loca
 - `tidyline:saved-filters`
 - `tidyline:notificationSound`
 - `tidyline:confirm-delete`, `tidyline:overload-hours`
+- Per-account task snapshots and queued operations managed by `src/utils/taskSyncStore.js`.
 
 ## Current task model
 
-`normalizeTask` currently emits: `id`, `title`, `deadline`, `reminders`, `tags`, `done`, `completedAt`, `pinned`, `archived`, `recurrence`, `notes`, `location`, `duration`, `checklist`, `links`, `attachments`, `startDate`, `energyLevel`, `plannedDate`, `originalDeadline`, `postponeHistory`, `scheduledStart`, `status`, `waitingFor`, `followUpDate`, and `createdAt`.
+`normalizeTask` emits `id`, `title`, `deadline`, `deadlineTime`, `reminders`, `tags`, `done`, `completedAt`, `pinned`, `archived`, `recurrence`, `notes`, `location`, `duration`, `priority`, `checklist`, `links`, `attachments`, `startDate`, `energyLevel`, `plannedDate`, `originalDeadline`, `postponeHistory`, `scheduledStart`, `status`, `waitingFor`, `followUpDate`, `createdAt`, and `_syncRevision`.
 
 Important behavioral contracts from `design.md`:
 
@@ -46,49 +45,24 @@ Important behavioral contracts from `design.md`:
 - A future `startDate` keeps a task out of normal buckets until its start date.
 - `plannedDate` promotes a task into Today without rewriting its real deadline.
 - Recurring tasks materialize one next instance when completed; progress state resets.
-- Relative reminders resolve against the deadline at check time.
+- Relative reminders resolve against the deadline at check time and use 09:00 local for date-only tasks.
 - Date arithmetic is centralized in `src/utils/dates.js`.
 - Waiting tasks are blocked rather than completed and automatically release at follow-up date.
 - Postponement history is append-only and records only later deadline moves.
 - Time blocking is additive through `scheduledStart`; it does not change deadline bucketing.
 
-## Verified audit findings
+## Verified status
 
-### P1 — priority is currently parser-only
+- Quick Add supports explicit due times, priority, and `plan today`. The Board uses all draft fields to identify the form and clears the draft query after a successful save. A guest browser pass confirmed that a change from 8 PM to 9 PM refreshed the form and its relative reminder, that tasks persisted after reload, and that priorities could be filtered and edited.
+- Calendar workload redistribution moved a flexible task to its proposed date after confirmation. The new deadline persisted after reload in guest mode.
+- Task imports validate the full collection and show a review step. Local load failures preserve the original data and expose recovery controls. Account replacement and conflict handling depend on the Supabase migrations documented in the improvement plan.
+- `npm run check` covers lint, production build, task data and sync logic, reminder rules, service-worker simulation, page smoke, phase tests, and 44 parser cases. Parser output goes to the ignored `.parser-tests/run/` directory. Legacy bundles under `.logic-tests/` and `.test-build/` remain tracked.
 
-`src/utils/parseNaturalTask.js` recognizes `!high`, `!medium`, `!low`, and `p1`/`p2`/`p3`. Quick Add previews the detected priority and `App.jsx` forwards it into the full-form URL. However:
+## Remaining verification
 
-- `normalizeTask` does not store a `priority` field.
-- Quick Add's direct `onAddTask` payload omits `priority`.
-- `TaskForm` does not consume or submit the `priority` URL/detail value.
-- The task model, filters, sorting, and cards have no priority support.
-
-This is a real end-to-end data-loss path, not just a missing visual. Decide whether priority should be restored as a first-class feature or removed consistently from parser/UI/docs; the README currently promises priority parsing.
-
-### Resolved — Quick Add full-form handoff for `plan today`
-
-`TaskForm` now submits `plannedDate`. The Board clears the draft query after saving because clearing it on mount caused wouter to remount the form with empty values. The smoke suite checks the populated Board draft. A local production-preview browser check on 2026-12-05 saved tasks through both Enter and Shift+Enter, verified that both appeared in Today with tomorrow's deadline, and confirmed that both remained planned after reload.
-
-Quick Add due-time preservation remains open. The parser can extract a time from a phrase such as `tomorrow 8pm`, but both creation paths submit a date, and relative reminders use the default deadline hour.
-
-### Resolved — repository check
-
-`npm run check` passes lint, build, page smoke, all three phase suites, and 44 parser checks. The guest entry smoke test follows the current welcome flow, which requires starting as a guest again on reload. The Sidebar case owns `Review the day`. Current Git tracks legacy generated output under `.logic-tests/`, `.parser-tests/`, `.test-build/`, and `_to_delete/`. ESLint skips those directories, and the parser suite writes its new bundle to the ignored `.parser-tests/run/` directory.
-
-### P2 — import/load normalization is fragile for malformed data
-
-On `main`, `normalizeReminder` assumes any non-string reminder is a non-null object. `loadTasksFromLocalStorage()` returns an empty list on any exception, so one malformed stored task can hide the entire list. `parseImportedTasks()` validates only the outer task shape, and `importTasks()` maps directly through `normalizeTask`, so malformed nested values can throw during import.
-
-### P2 — current test coverage is render-oriented, not interaction-oriented
-
-The smoke suite renders pages under Node and the phase/parser scripts exercise utilities. It does not test browser interactions, keyboard/focus behavior, drag/drop, notification permission/service-worker flows, localStorage quota/error behavior, import/export UX, or responsive layout. A real-browser pass is still required before calling the product stable.
-
-## Recommended work sequence
-
-1. Confirm the product decision on priority; if retained, add it to normalization, creation/editing, import/export compatibility, filters/sort, cards, and tests as one vertical slice.
-2. Review and integrate the task/import recovery work from `origin/fix/browser-first-reliability`, including its tests for malformed nested records.
-3. Preserve explicit Quick Add due times through storage and relative reminder calculation.
-4. Add repeatable browser interaction coverage, then perform visual, accessibility, and responsive review across the seven routes and both themes.
+- Verify signed-in outage replay, atomic replacement rollback, and revision conflicts on a migrated test backend across two devices.
+- Verify closed-page Web Push, offline reload, and the outstanding keyboard, zoom, accessibility, and touch cases in the device matrix.
+- Add repeatable browser interaction coverage for the guest and account journeys as they are verified.
 
 ## Working conventions
 
