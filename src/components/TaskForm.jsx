@@ -37,6 +37,7 @@ function createEmptyDetails() {
     durationUnit: 'min',
     recurrence: null,
     startDate: '',
+    plannedDate: null,
     energyLevel: '',
     priority: '',
     plannedDate: '',
@@ -79,36 +80,6 @@ export function TaskForm({
       titleInputRef.current?.focus()
     }
   }, [focusOnMount])
-
-  useEffect(() => {
-    // Clear prefilled values from the URL on mount so they are only consumed once
-    const params = new URLSearchParams(window.location.search)
-    let changed = false
-    const keysToDelete = [
-      'title',
-      'deadline',
-      'deadlineTime',
-      'tags',
-      'startDate',
-      'reminderMinutes',
-      'durationMinutes',
-      'recurrence',
-      'priority',
-      'energy',
-      'planForToday',
-    ]
-    keysToDelete.forEach((key) => {
-      if (params.has(key)) {
-        params.delete(key)
-        changed = true
-      }
-    })
-    if (changed) {
-      const newSearch = params.toString()
-      const newUrl = window.location.pathname + (newSearch ? `?${newSearch}` : '')
-      window.history.replaceState(null, '', newUrl)
-    }
-  }, [])
 
   function addReminder() {
     if (!reminderInput) {
@@ -203,6 +174,7 @@ export function TaskForm({
           ? null
           : { value: Number(details.durationValue), unit: details.durationUnit },
       startDate: details.startDate || null,
+      plannedDate: details.plannedDate,
       energyLevel: details.energyLevel || null,
       priority: details.priority || null,
       status: details.status,

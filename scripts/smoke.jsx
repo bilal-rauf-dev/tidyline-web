@@ -58,7 +58,9 @@ globalThis.window = {
 }
 
 const { renderToString } = await import('react-dom/server')
+const { Router } = await import('wouter')
 const { default: App } = await import('../src/App.jsx')
+const { Sidebar } = await import('../src/components/Sidebar.jsx')
 const { WelcomeDialog } = await import('../src/components/WelcomeDialog.jsx')
 const { HomePage } = await import('../src/pages/HomePage.jsx')
 const { BoardPage } = await import('../src/pages/BoardPage.jsx')
@@ -68,14 +70,14 @@ const { SettingsPage } = await import('../src/pages/SettingsPage.jsx')
 const { PlannerPage } = await import('../src/pages/PlannerPage.jsx')
 const { SomedayPage } = await import('../src/pages/SomedayPage.jsx')
 const { normalizeTask } = await import('../src/hooks/useTasks.js')
-
-// A fresh visitor sees onboarding; a returning guest goes to the app shell.
+const { supabase } = await import('../src/supabaseClient.js')
+const { toDateStr } = await import('../src/utils/calendar.js')
 
 const today = new Date()
 const iso = (offsetDays) => {
   const date = new Date(today)
   date.setDate(date.getDate() + offsetDays)
-  return date.toISOString().slice(0, 10)
+  return toDateStr(date)
 }
 
 // Deliberately exercises every new field added this session, plus the legacy
@@ -132,10 +134,28 @@ const appearance = {
   setDensity: noop,
 }
 
+const board = (
+  <BoardPage
+    tasks={tasks}
+    addTask={noop}
+    moveTaskToBucket={noop}
+    bulkComplete={noop}
+    bulkArchive={noop}
+    bulkDelete={noop}
+    undoState={{ message: 'Task deleted' }}
+    undo={noop}
+    dismissUndo={noop}
+    {...taskActions}
+  />
+)
+
 // Each case asserts markers that prove the feature actually rendered, not
 // just that the component returned something.
 const cases = [
-  ['Guest entry', <App />, ['Make this space yours', 'Start as guest']],
+  supabase
+    ? ['App while cloud auth loads', <App />, ['Open navigation', 'app-layout']]
+    : ['App guest entry', <App />, ['Make this space yours', 'Start as guest']],
+  ['Sidebar', <Sidebar tasks={tasks} />, ['Review the day', 'Day planner', 'Settings']],
   [
     'WelcomeDialog',
     <WelcomeDialog
@@ -152,18 +172,7 @@ const cases = [
   ],
   [
     'BoardPage',
-    <BoardPage
-      tasks={tasks}
-      addTask={noop}
-      moveTaskToBucket={noop}
-      bulkComplete={noop}
-      bulkArchive={noop}
-      bulkDelete={noop}
-      undoState={{ message: 'Task deleted' }}
-      undo={noop}
-      dismissUndo={noop}
-      {...taskActions}
-    />,
+    board,
     [
       'Overdue',
       'A week or more',
@@ -174,6 +183,13 @@ const cases = [
       'undo-toast',
       'data-task-id',
     ],
+  ],
+  [
+    'BoardPage Quick Add draft',
+    <Router ssrPath="/board" ssrSearch={`?add=1&title=Review+proposal&deadline=${iso(3)}&tags=team&reminderMinutes=60&planForToday=true`}>
+      {board}
+    </Router>,
+    ['value="Review proposal"', `value="${iso(3)}"`, 'value="team"', '1h before'],
   ],
   [
     'CalendarPage',
