@@ -1,9 +1,9 @@
 # TidyLine project working memory
 
-Updated: 2026-08-21
-Repository: `C:\Users\Bilal\Desktop\Developer Files\tidyline-web`
-Branch: `main`
-Audited commit: `0407ea0` (`Merge pull request #10 from bilal-rauf-dev/feat/editorial-dashboard-redesign`)
+Updated: 2026-12-05
+Repository: `D:\Developer files\Tidy Line\tidyline-web`
+Main baseline: `46bc35f` (merge of the `backend` branch)
+Original audit: `0407ea0` (editorial dashboard redesign)
 
 ## Product purpose
 
@@ -13,14 +13,16 @@ There is no *required* backend or account system: TidyLine still runs fully loca
 
 **2026-08-29 update:** the `backend` branch adds an *optional* Supabase Auth integration (`src/supabaseClient.js`, `src/hooks/useAuth.js`) for Google sign-in, gated behind `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (see `.env.example`). Fixed a bug where an unconfigured/unreachable Supabase backend crashed the whole app at module load (see git history on this branch) — `supabaseClient.js` now exports `null` when unconfigured instead of throwing, and `useAuth.js`/the UI treat that as local-only mode rather than an error.
 
+**2026-12-05 status:** `main` includes optional Supabase task and settings storage for signed-in users. The local `origin/fix/browser-first-reliability` ref at `80a2fb7` contains a separate set of browser and sync changes, including task-data validation, import review, recovery UI, and an atomic account replacement migration. Its `docs/IMPROVEMENT_PLAN.md` and `docs/DEVICE_TEST_MATRIX.md` record implementation and device verification status for that branch.
+
 ## Runtime and structure
 
 - React 19 + Vite 8, JavaScript/JSX, ES modules, wouter routing, chrono-node natural-language date parsing.
 - Entry point: `src/main.jsx`; application shell and route wiring: `src/App.jsx`.
 - Routes: `/`, `/board`, `/calendar`, `/planner`, `/someday`, `/analytics`, `/settings`.
-- Central task state: `src/hooks/useTasks.js` (484 lines; persistence, normalization, CRUD, recurrence materialization, reminders, bulk actions, undo, maintenance tick).
+- Central task state: `src/hooks/useTasks.js` (local and Supabase persistence, normalization, CRUD, recurrence materialization, reminders, bulk actions, undo, maintenance tick).
 - UI is split across `src/pages`, `src/components`, and `src/hooks`; derived business rules are mostly in `src/utils`.
-- Styling is concentrated in `src/App.css` (about 5.5k lines) with global tokens and theme/density rules in `src/index.css`.
+- Styling is concentrated in `src/App.css` with global tokens and theme/density rules in `src/index.css`.
 - Browser integrations: notifications and service worker (`src/utils/notifications.js`, `src/hooks/useReminderNotifications.js`, `public/sw.js`), browser audio, file import/export, local keyboard shortcuts, drag/drop and pointer interactions.
 
 ## Persistence keys
@@ -63,28 +65,19 @@ Important behavioral contracts from `design.md`:
 
 This is a real end-to-end data-loss path, not just a missing visual. Decide whether priority should be restored as a first-class feature or removed consistently from parser/UI/docs; the README currently promises priority parsing.
 
-### P1 — full-form Quick Add handoff loses `plan today`
+### Resolved — Quick Add full-form handoff for `plan today`
 
-The Quick Add shift+Enter path forwards `planForToday`. `BoardPage` converts it into `prefilledDetails.plannedDate`, but `TaskForm` neither initializes `plannedDate` in `createEmptyDetails()` nor includes it in the `onAddTask` payload. The flag is therefore lost when the user chooses the full form.
+`TaskForm` now submits `plannedDate`. The Board clears the draft query after saving because clearing it on mount caused wouter to remount the form with empty values. The smoke suite checks the populated Board draft. A local production-preview browser check on 2026-12-05 saved tasks through both Enter and Shift+Enter, verified that both appeared in Today with tomorrow's deadline, and confirmed that both remained planned after reload.
 
-### P1 — repository check is not green
+Quick Add due-time preservation remains open. The parser can extract a time from a phrase such as `tomorrow 8pm`, but both creation paths submit a date, and relative reminders use the default deadline hour.
 
-Baseline results from this audit:
+### Resolved — repository check
 
-- `npm run build`: passes.
-- `npx eslint src scripts`: passes.
-- `npm run phase1-smoke`: passes.
-- `npm run phase2-smoke`: passes.
-- `npm run phase3-smoke`: passes.
-- `npm run parser-tests`: passes, 44/44.
-- `npm run smoke`: fails two stale assertions: App shell expects markers that are behind the new profile/welcome flow, and HomePage expects `Review the day`, which belongs to the sidebar shell rather than HomePage.
-- `npm run check`: fails at the top-level lint because the pre-existing untracked `.logic-tests/logic-tests.js` contains `process` without a Node global declaration. The source/scripts-only lint passes.
-
-The `.logic-tests/` directory is untracked and appears to be a generated bundle with copied assets and a large test harness. Preserve it as user-owned until its purpose is confirmed. Running the generated parser smoke build also leaves `.parser-tests/parser-tests.js` marked modified in Git status even though its lines match `HEAD`; do not discard that status blindly.
+`npm run check` passes lint, build, page smoke, all three phase suites, and 44 parser checks. The guest entry smoke test follows the current welcome flow, which requires starting as a guest again on reload. The Sidebar case owns `Review the day`. Current Git tracks legacy generated output under `.logic-tests/`, `.parser-tests/`, `.test-build/`, and `_to_delete/`. ESLint skips those directories, and the parser suite writes its new bundle to the ignored `.parser-tests/run/` directory.
 
 ### P2 — import/load normalization is fragile for malformed data
 
-`normalizeReminder` assumes any non-string reminder is a non-null object. `loadTasks()` catches the whole parse/normalization operation and returns an empty list on any exception, so one malformed stored task can make all locally stored tasks disappear from the in-memory view. `parseImportedTasks()` validates only the outer task shape, and `importTasks()` maps directly through `normalizeTask`, so malformed nested values can throw during import. Harden normalization and add regression coverage before expanding the import format.
+On `main`, `normalizeReminder` assumes any non-string reminder is a non-null object. `loadTasksFromLocalStorage()` returns an empty list on any exception, so one malformed stored task can hide the entire list. `parseImportedTasks()` validates only the outer task shape, and `importTasks()` maps directly through `normalizeTask`, so malformed nested values can throw during import.
 
 ### P2 — current test coverage is render-oriented, not interaction-oriented
 
@@ -93,14 +86,13 @@ The smoke suite renders pages under Node and the phase/parser scripts exercise u
 ## Recommended work sequence
 
 1. Confirm the product decision on priority; if retained, add it to normalization, creation/editing, import/export compatibility, filters/sort, cards, and tests as one vertical slice.
-2. Fix the Quick Add full-form handoff for `plannedDate` and any other parsed fields, with a round-trip test for direct and full-form creation.
-3. Repair the smoke harness to seed a completed local profile and assert shell/page ownership correctly; exclude or properly configure generated `.logic-tests` output so `npm run check` is meaningful.
-4. Harden task/import normalization with a versioned or explicitly validated boundary and tests for malformed nested records.
-5. Add browser-level interaction coverage, then perform visual/accessibility/responsive review across the seven routes and both themes.
+2. Review and integrate the task/import recovery work from `origin/fix/browser-first-reliability`, including its tests for malformed nested records.
+3. Preserve explicit Quick Add due times through storage and relative reminder calculation.
+4. Add repeatable browser interaction coverage, then perform visual, accessibility, and responsive review across the seven routes and both themes.
 
 ## Working conventions
 
-- Preserve existing user changes, especially the untracked `.logic-tests/` directory, until explicitly understood.
+- Preserve existing user changes and legacy generated files unless cleanup is requested.
 - Keep date logic in the existing utility layer; do not duplicate timezone/day arithmetic in components.
 - Treat `design.md` as a behavioral contract, not merely a visual reference.
 - Prefer small vertical slices with utility tests plus a browser-facing check when behavior crosses state, URL, and UI boundaries.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearch } from 'wouter'
+import { Link, useLocation, useSearch } from 'wouter'
 import { BUCKET_LABELS, BUCKET_ORDER, groupTasksByBucket } from '../utils/buckets'
 import { toDateStr } from '../utils/calendar'
 import { DEFAULT_FILTERS, buildComparator, filterTasks } from '../utils/filters'
@@ -13,8 +13,14 @@ import { OverdueSection } from '../components/OverdueSection'
 import { UndoToast } from '../components/UndoToast'
 import { UpcomingSection } from '../components/UpcomingSection'
 import { isTaskUpcoming } from '../utils/taskFields'
+import { reminderKey } from '../utils/reminders'
 import { SavedFilterBar } from '../components/SavedFilterBar'
 import { ArchiveIcon } from '../components/icons'
+
+const DRAFT_PARAMS = new Set([
+  'title', 'deadline', 'tags', 'startDate', 'reminderMinutes', 'durationMinutes',
+  'recurrence', 'priority', 'energy', 'planForToday',
+])
 
 export function BoardPage({
   tasks,
@@ -34,10 +40,13 @@ export function BoardPage({
   onDeleteFilter = () => {},
   ...taskActions
 }) {
+  const [location, navigate] = useLocation()
   const search = useSearch()
   const params = new URLSearchParams(search)
   const focusForm = params.get('add') === '1'
   const expandTaskId = params.get('expand')
+  const draftParams = [...params].filter(([key]) => DRAFT_PARAMS.has(key))
+  const draftKey = new URLSearchParams(draftParams).toString()
 
   const prefilledTitle = params.get('title') || ''
   const prefilledDeadline = params.get('deadline') || ''
@@ -81,7 +90,8 @@ export function BoardPage({
     const localParams = new URLSearchParams(search)
     const minutes = localParams.get('reminderMinutes')
     if (minutes) {
-      return [{ kind: 'relative', minutesBefore: Number(minutes) }]
+      const reminder = { kind: 'relative', minutesBefore: Number(minutes) }
+      return [{ ...reminder, id: reminderKey(reminder) }]
     }
     return null
   }, [search])
@@ -269,6 +279,17 @@ export function BoardPage({
     moveTaskToBucket(taskId, bucketKey, bucketOrder)
   }
 
+  function addBoardTask(task) {
+    addTask(task)
+
+    if (draftParams.length > 0) {
+      for (const [key] of draftParams) params.delete(key)
+      const remaining = params.toString()
+      const url = `${location}${remaining ? `?${remaining}` : ''}${window.location.hash}`
+      navigate(url, { replace: true, state: window.history.state })
+    }
+  }
+
   return (
     <main className="app-shell board-shell">
       <header className="hero">
@@ -281,8 +302,8 @@ export function BoardPage({
 
       <div className="board-entry-layout">
         <TaskForm
-          key={`${focusForm}:${prefilledTitle}:${prefilledDeadline}:${prefilledTags}`}
-          onAddTask={addTask}
+          key={`${focusForm}:${draftKey}`}
+          onAddTask={addBoardTask}
           allTasks={tasks}
           focusOnMount={focusForm}
           templates={templates}
