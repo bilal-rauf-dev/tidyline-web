@@ -116,6 +116,8 @@ npm run browser-tests
 
 Set `TIDYLINE_BROWSER_CHANNEL` to `chrome` or `msedge` to use an installed browser instead.
 
+Run `npm run browser-account-tests` to check account sync with a test-only API fixture. It covers a queued edit surviving reload and concurrent edits across two browser contexts. It requires no Supabase credentials or hosted project.
+
 ## Live preview
 
 [tidyline-web.vercel.app](https://tidyline-web.vercel.app/)
